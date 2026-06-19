@@ -16,14 +16,29 @@ import json
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from app.domain.errors import DomainError
-from app.domain.money import format_money
+from app.domain.money import MoneyError, format_money, to_money
 from app.infra.logging import request_id_var, trace_id_var
+
+
+def _coerce_money(value: Any) -> Decimal:
+    """
+    Pydantic validator: turn an incoming money value into a safe 2dp Decimal at the boundary.
+    Re-raises money problems as ValueError so they surface as a clean VALIDATION_ERROR.
+    """
+    try:
+        return to_money(value)
+    except MoneyError as exc:
+        raise ValueError(str(exc))
+
+
+# Reusable type for money request fields. Use as: `amount: MoneyField`.
+MoneyField = Annotated[Decimal, BeforeValidator(_coerce_money)]
 
 
 class Meta(BaseModel):

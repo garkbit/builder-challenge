@@ -142,10 +142,12 @@ def create_app(*, database_url: str | None = None, seed: bool = True) -> FastAPI
             }
         )
 
-    # --- domain routers are registered here from Slice 1 onward ---
-    # app.include_router(purchase_orders.router)
-    # app.include_router(invoices.router)
-    # app.include_router(vendors.router)
+    # --- domain routers ---
+    from app.api import catalog, purchase_orders, vendors
+
+    app.include_router(purchase_orders.router)
+    app.include_router(vendors.router)
+    app.include_router(catalog.router)
 
     return app
 
