@@ -68,3 +68,26 @@ class ReceiveRequest(BaseModel):
 
     received_by: str
     line_items: list[ReceiptLineIn] = Field(min_length=1)
+
+
+class InvoiceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vendor_id: str
+    po_id: str
+    # Bounded and trimmed: a blank or whitespace-padded invoice number must not slip past the
+    # duplicate-payment guard (e.g. " INV-1 " must be treated as "INV-1").
+    invoice_number: str = Field(min_length=1, max_length=100)
+    amount: Decimal
+
+    @field_validator("invoice_number", mode="before")
+    @classmethod
+    def _strip_number(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def _reject_bool(cls, v):
+        if isinstance(v, bool):
+            raise ValueError("must not be a boolean")
+        return v

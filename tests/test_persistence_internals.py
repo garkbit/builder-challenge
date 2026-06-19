@@ -10,8 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import Base, make_engine, make_session_factory
 from app.domain import models  # noqa: F401 - registers tables on Base.metadata
-from app.domain.enums import VendorCategory
-from app.domain.models import PurchaseOrder, Sku, Vendor
+from app.domain.enums import InvoiceStatus, VendorCategory
+from app.domain.models import Invoice, PurchaseOrder, Sku, Vendor
 
 
 def _fresh_session():
@@ -35,6 +35,20 @@ def test_foreign_keys_are_enforced():
     # An orphan FK (PO referencing a vendor that does not exist) must be rejected by the DB.
     db = _fresh_session()
     db.add(PurchaseOrder(id="po-x", vendor_id="vendor-does-not-exist"))
+    with pytest.raises(IntegrityError):
+        db.commit()
+
+
+def test_invoice_number_unique_per_vendor_backstop():
+    # The DB UNIQUE(vendor_id, invoice_number) is the duplicate-payment backstop behind the
+    # service's code-level check. Proves the constraint exists and raises IntegrityError.
+    db = _fresh_session()
+    db.add(Vendor(id="v1", name="x", payment_terms="NET30", category=VendorCategory.MATERIALS, is_active=True))
+    db.add(PurchaseOrder(id="po1", vendor_id="v1"))
+    db.commit()
+    db.add(Invoice(vendor_id="v1", po_id="po1", invoice_number="N1", amount=Decimal("1.00"), status=InvoiceStatus.PENDING))
+    db.commit()
+    db.add(Invoice(vendor_id="v1", po_id="po1", invoice_number="N1", amount=Decimal("2.00"), status=InvoiceStatus.PENDING))
     with pytest.raises(IntegrityError):
         db.commit()
 

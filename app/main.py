@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app.api import health, purchase_orders, skus, vendors
+from app.api import health, invoices, purchase_orders, skus, vendors
 from app.api.envelope import error_from_code
 from app.db import Base, make_engine, make_session_factory
 from app.domain import models  # noqa: F401 - import registers ORM tables on Base.metadata
@@ -74,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(vendors.router)
     app.include_router(skus.router)
     app.include_router(purchase_orders.router)
+    app.include_router(invoices.router)
     return app
 
 

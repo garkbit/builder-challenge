@@ -60,6 +60,17 @@ def po_line_to_dict(line) -> dict:
     }
 
 
+def invoice_to_dict(inv) -> dict:
+    return {
+        "id": inv.id,
+        "vendor_id": inv.vendor_id,
+        "po_id": inv.po_id,
+        "invoice_number": inv.invoice_number,
+        "amount": render_money(inv.amount),
+        "status": inv.status.value,
+    }
+
+
 def po_to_dict(po) -> dict:
     """Full PO detail (C9): header, money totals, and per-line receipt status."""
     lines = list(po.line_items)

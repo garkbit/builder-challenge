@@ -131,6 +131,11 @@ Things to decide once the run is done:
 - (C) Debrief: the most complex step had the FEWEST real defects — because the design doc
   (REQUIREMENTS C3) had already been hammered through 3 adversarial rounds, so the
   implementation just followed a hardened spec. Front-loading the spec review paid off here.
+- (C) Step 7 (C10) DONE: POST /invoices + GET. Review found a financial must-fix: the DB
+  UNIQUE backstop surfaced a duplicate as 500 → wrapped commit to translate IntegrityError →
+  DUPLICATE_INVOICE. Hardened the duplicate-payment guard: trim + length-bound invoice_number,
+  case-insensitive dedup (" INV-1 "/"inv-1" now caught). Added collision-precedence test. 120
+  tests green.
 
 ### What didn't / friction
 -
