@@ -26,6 +26,34 @@ def get_invoice_or_404(db: Session, invoice_id: str) -> Invoice:
     return inv
 
 
+def _existing_duplicate_invoice(db: Session, vendor_id: str, invoice_number: str) -> Invoice | None:
+    """Return an existing invoice with the same (vendor, invoice_number) — compared
+    case-insensitively — or None. Extracted so the duplicate check lives in one place and so a
+    test can simulate the race window (this returning None while the row actually exists)."""
+    return (
+        db.query(Invoice)
+        .filter(
+            Invoice.vendor_id == vendor_id,
+            func.lower(Invoice.invoice_number) == invoice_number.lower(),
+        )
+        .first()
+    )
+
+
+def _is_duplicate_invoice_violation(exc: IntegrityError) -> bool:
+    """True only if an IntegrityError is the (vendor_id, invoice_number) UNIQUE violation — so
+    we never mislabel an *unrelated* integrity error (e.g. a foreign-key race) as a duplicate.
+
+    SQLite reports the offending *columns* rather than the constraint name, so we match on the
+    column signature; we also accept the constraint name (``uq_vendor_invoice_number``) for
+    other databases that surface it."""
+    msg = str(getattr(exc, "orig", exc))
+    return (
+        ("UNIQUE constraint failed" in msg and "invoice_number" in msg)
+        or "uq_vendor_invoice_number" in msg
+    )
+
+
 def create_invoice(db: Session, payload) -> Invoice:
     """Create a PENDING invoice against a PO. See REQUIREMENTS.md C10 for the rules.
 
@@ -61,15 +89,7 @@ def create_invoice(db: Session, payload) -> Invoice:
     # case-insensitively (and on the trimmed number, per the schema) so a re-sent bill with
     # stray casing/whitespace can't sneak a second payment through. Checked BEFORE the
     # one-invoice-per-PO rule (precedence, REQUIREMENTS.md C10).
-    duplicate = (
-        db.query(Invoice)
-        .filter(
-            Invoice.vendor_id == payload.vendor_id,
-            func.lower(Invoice.invoice_number) == payload.invoice_number.lower(),
-        )
-        .first()
-    )
-    if duplicate is not None:
+    if _existing_duplicate_invoice(db, payload.vendor_id, payload.invoice_number) is not None:
         raise AppError(
             "DUPLICATE_INVOICE",
             details={"vendor_id": payload.vendor_id, "invoice_number": payload.invoice_number},
@@ -90,15 +110,19 @@ def create_invoice(db: Session, payload) -> Invoice:
     db.add(invoice)
     try:
         db.commit()
-    except IntegrityError:
-        # Backstop: the DB UNIQUE(vendor_id, invoice_number) caught a duplicate the code
-        # check above missed (e.g. a concurrent insert). Translate to the clean 409 code
-        # rather than letting it surface as a 500.
+    except IntegrityError as exc:
         db.rollback()
-        raise AppError(
-            "DUPLICATE_INVOICE",
-            details={"vendor_id": payload.vendor_id, "invoice_number": payload.invoice_number},
-        )
+        # Backstop: the DB UNIQUE(vendor_id, invoice_number) caught a duplicate the code check
+        # above missed (e.g. a concurrent insert). Translate ONLY that specific violation to
+        # the clean 409 code. Any *other* integrity error (e.g. an unexpected FK race) is
+        # re-raised — it must NOT be mislabeled as a duplicate; it surfaces as INTERNAL_ERROR
+        # via the trace middleware's catch-all (a clean envelope, not a raw 500).
+        if _is_duplicate_invoice_violation(exc):
+            raise AppError(
+                "DUPLICATE_INVOICE",
+                details={"vendor_id": payload.vendor_id, "invoice_number": payload.invoice_number},
+            )
+        raise
     db.refresh(invoice)
     return invoice
 

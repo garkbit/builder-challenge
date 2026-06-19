@@ -62,6 +62,13 @@ def create_po(db: Session, payload) -> PurchaseOrder:
         )
 
     db.add(po)
+    # No try/except here on purpose: PurchaseOrder has no business UNIQUE constraint (its id is
+    # a generated key), so the only way commit could raise IntegrityError is an unexpected FK
+    # race (e.g. the vendor deleted after the existence check above). There is no specific
+    # business code for that, so we let it surface as INTERNAL_ERROR via the trace middleware's
+    # catch-all (a clean envelope) — which is the correct treatment for an unexpected conflict.
+    # Only the invoice (vendor, invoice_number) UNIQUE maps to a specific code; see
+    # invoice_service.create_invoice for that translation.
     db.commit()
     db.refresh(po)
     return po

@@ -161,6 +161,17 @@ Things to decide once the run is done:
   EVERY step except the two financial-core ones — and those were clean precisely because the
   spec + money primitive were already hardened upstream. Net: front-load correctness into the
   spec and the lowest-level primitive; the higher layers then mostly "fall out" correct.
+- (C) Follow-up patch (DUPLICATE_INVOICE backstop): a task flagged the IntegrityError→500 gap.
+  The commit-wrap was already in place from Step 7, BUT it was too broad (caught all
+  IntegrityError as DUPLICATE_INVOICE). Tightened it to translate only the (vendor,number)
+  UNIQUE violation and re-raise unrelated ones (SQLite reports columns, not the constraint
+  name — matched on the column signature). Extracted the dedup into a helper so the race could
+  be tested; added the API-level "force the constraint → 409 not 500" regression test + a
+  discriminator unit test. Confirmed po_service has no business UNIQUE (FK races correctly →
+  INTERNAL_ERROR via middleware; documented). 152 tests green.
+- (C) Debrief: good example of "look before you overwrite" — the reported fix was already
+  applied (from an earlier review's spawned chip), so the value was in the SECOND-order issues
+  the report also raised (over-broad catch, missing regression test), not the headline ask.
 
 ### What didn't / friction
 -

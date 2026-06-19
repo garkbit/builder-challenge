@@ -110,6 +110,42 @@ def test_boolean_amount_rejected(client):
     assert r.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_integrity_backstop_translates_to_409_not_500(client, monkeypatch):
+    # Force the DB UNIQUE backstop to fire by simulating the concurrency race: blind the
+    # code-level dedup check so the colliding INSERT reaches commit. The IntegrityError must
+    # surface as a clean 409 DUPLICATE_INVOICE, never a 500.
+    po_a = _submitted_po(client)
+    _invoice(client, "v-acme", po_a, "RACE-1", 100.00)  # the colliding row really exists
+
+    monkeypatch.setattr("app.services.invoice_service._existing_duplicate_invoice", lambda *a, **k: None)
+
+    po_b = _submitted_po(client)
+    r = _invoice(client, "v-acme", po_b, "RACE-1", 100.00)  # same (vendor, number) -> DB UNIQUE
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "DUPLICATE_INVOICE"
+    # The second invoice was not persisted (rollback on the failed commit).
+    with client.app.state.session_factory() as db:
+        from app.domain.models import Invoice
+
+        assert db.query(Invoice).filter(Invoice.po_id == po_b).count() == 0
+
+
+def test_integrity_violation_discriminator():
+    # The backstop must translate ONLY the duplicate-invoice UNIQUE violation, and re-raise
+    # unrelated integrity errors (so an FK race is never mislabeled as a duplicate).
+    from sqlalchemy.exc import IntegrityError
+
+    from app.services.invoice_service import _is_duplicate_invoice_violation
+
+    def err(msg):
+        return IntegrityError("stmt", {}, Exception(msg))
+
+    assert _is_duplicate_invoice_violation(err("UNIQUE constraint failed: invoices.vendor_id, invoices.invoice_number"))
+    assert _is_duplicate_invoice_violation(err("duplicate key value violates unique constraint \"uq_vendor_invoice_number\""))
+    assert not _is_duplicate_invoice_violation(err("FOREIGN KEY constraint failed"))
+    assert not _is_duplicate_invoice_violation(err("UNIQUE constraint failed: skus.sku"))
+
+
 def test_unknown_po_and_vendor(client):
     po_id = _submitted_po(client)
     assert _invoice(client, "v-acme", "po-nope", "INV-1", 1.00).json()["error"]["code"] == "PO_NOT_FOUND"
