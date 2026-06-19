@@ -143,9 +143,10 @@ def create_app(*, database_url: str | None = None, seed: bool = True) -> FastAPI
         )
 
     # --- domain routers ---
-    from app.api import catalog, purchase_orders, vendors
+    from app.api import catalog, invoices, purchase_orders, vendors
 
     app.include_router(purchase_orders.router)
+    app.include_router(invoices.router)
     app.include_router(vendors.router)
     app.include_router(catalog.router)
 

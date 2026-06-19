@@ -123,6 +123,7 @@ Codes are stable strings; `services/` raise the matching `DomainError`. Agents b
 | `VENDOR_NOT_FOUND` | 404 | no | Unknown vendor id. |
 | `VENDOR_INACTIVE` | 409 | no | Vendor inactive; cannot create PO. |
 | `PO_NOT_FOUND` | 404 | no | Unknown PO id. |
+| `INVOICE_NOT_FOUND` | 404 | no | Unknown invoice id. |
 | `INVALID_STATE` | 409 | no | Operation not allowed from current status; hint names allowed status. |
 | `RECEIVE_EXCEEDS_ORDERED` | 409 | no | Cumulative receive would exceed ordered; hint gives outstanding qty. |
 | `LINE_NOT_IN_PO` | 422 | no | Receipt references a line not on this PO. |

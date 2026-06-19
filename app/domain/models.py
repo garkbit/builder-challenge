@@ -15,11 +15,11 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.enums import PaymentTerms, POStatus, VendorCategory
+from app.domain.enums import InvoiceStatus, PaymentTerms, POStatus, VendorCategory
 from app.infra.db import Base
 from app.infra.sqltypes import MoneyType
 
@@ -103,3 +103,48 @@ class GoodsReceiptLine(Base):
     qty_received: Mapped[int] = mapped_column(Integer, nullable=False)
 
     receipt: Mapped[GoodsReceipt] = relationship(back_populates="lines")
+
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+    # An invoice number must be unique per vendor — the same number can legitimately appear
+    # for two different vendors, but never twice for one (that would be double-billing).
+    __table_args__ = (
+        UniqueConstraint("vendor_id", "invoice_number", name="uq_invoice_vendor_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    vendor_id: Mapped[str] = mapped_column(ForeignKey("vendors.id"), nullable=False)
+    po_id: Mapped[str] = mapped_column(ForeignKey("purchase_orders.id"), nullable=False)
+    invoice_number: Mapped[str] = mapped_column(String, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(MoneyType, nullable=False)
+    status: Mapped[InvoiceStatus] = mapped_column(
+        SAEnum(InvoiceStatus), nullable=False, default=InvoiceStatus.PENDING
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+    vendor: Mapped[Vendor] = relationship()
+    purchase_order: Mapped[PurchaseOrder] = relationship()
+    # GL entries are attached when the invoice is approved (Slice 3).
+    gl_entries: Mapped[list["GLEntry"]] = relationship(
+        back_populates="invoice", cascade="all, delete-orphan"
+    )
+
+
+class GLEntry(Base):
+    """
+    A single general-ledger posting line. Double-entry means an approval creates two of these
+    (one debit, one credit) that sum to zero. Defined here so the invoice relationship resolves;
+    it is populated by the approval flow in Slice 3.
+    """
+
+    __tablename__ = "gl_entries"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    invoice_id: Mapped[str] = mapped_column(ForeignKey("invoices.id"), nullable=False)
+    account_code: Mapped[str] = mapped_column(String, nullable=False)
+    debit: Mapped[Decimal] = mapped_column(MoneyType, nullable=False)
+    credit: Mapped[Decimal] = mapped_column(MoneyType, nullable=False)
+    posted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+    invoice: Mapped[Invoice] = relationship(back_populates="gl_entries")

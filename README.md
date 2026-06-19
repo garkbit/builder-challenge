@@ -79,5 +79,23 @@ curl -s localhost:8000/purchase-orders/<PO_ID>
 #  - replay a receive with the same Idempotency-Key header -> applied once (meta.idempotent_replay=true)
 ```
 
-_Invoice matching, GL posting, and the agent wrapper are added in subsequent slices; this
-section grows with each one._
+## Manual checks (Slice 2 — invoice + 3-way match)
+
+```bash
+# Pre: a fully received PO (do steps 1-3 above, receiving all 50 units). received_value = 625.00
+
+# 5) create a PENDING invoice linked to the PO
+curl -s -X POST localhost:8000/invoices -H 'content-type: application/json' \
+  -d '{"vendor_id":"ven_acme","po_id":"<PO_ID>","invoice_number":"INV-1","amount":"625.00"}'
+
+# 6) 3-way match -> MATCHED (echoes received_value, variance, fully_received)
+curl -s -X POST localhost:8000/invoices/<INVOICE_ID>/match
+
+# Guardrails to try:
+#  - amount 700 (> received 625) -> 409 MATCH_AMOUNT_EXCEEDS_RECEIVED (details show variance)
+#  - match against a partially received PO -> 409 PARTIAL_RECEIPT_PENDING (retriable; hint says receive then retry)
+#  - bill an ACME PO under ven_northwind -> 409 VENDOR_MISMATCH
+#  - reuse an invoice_number for the same vendor -> 409 DUPLICATE_INVOICE_NUMBER
+```
+
+_GL posting and the agent wrapper are added in subsequent slices; this section grows with each one._

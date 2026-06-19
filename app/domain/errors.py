@@ -28,6 +28,7 @@ class ErrorCode(str, Enum):
     VENDOR_NOT_FOUND = "VENDOR_NOT_FOUND"
     VENDOR_INACTIVE = "VENDOR_INACTIVE"
     PO_NOT_FOUND = "PO_NOT_FOUND"
+    INVOICE_NOT_FOUND = "INVOICE_NOT_FOUND"
     INVALID_STATE = "INVALID_STATE"
     RECEIVE_EXCEEDS_ORDERED = "RECEIVE_EXCEEDS_ORDERED"
     LINE_NOT_IN_PO = "LINE_NOT_IN_PO"
@@ -133,6 +134,18 @@ class PONotFound(DomainError):
             f"Purchase order '{po_id}' was not found.",
             hint="Check the po_id.",
             details={"po_id": po_id},
+        )
+
+
+class InvoiceNotFound(DomainError):
+    code = ErrorCode.INVOICE_NOT_FOUND
+    http_status = 404
+
+    def __init__(self, invoice_id: str) -> None:
+        super().__init__(
+            f"Invoice '{invoice_id}' was not found.",
+            hint="Check the invoice_id.",
+            details={"invoice_id": invoice_id},
         )
 
 
