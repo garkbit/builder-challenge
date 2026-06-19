@@ -1,26 +1,40 @@
-# Scratch — fill in LIVE (this is a template, not pre-written answers)
+# Scratch
 
-## 1. Clarifying questions to open with (pick the sharpest 4–6)
-- Scope: breadth (all endpoints) or depth (fewer, rock-solid)? How much weight on stretch?
-- GL direction: brief says "Dr AP / Cr Expense" — GAAP-correct is the reverse. Which do you want?
-- 3-way match: exact, or a tolerance band? Partial receipt → block the match, or flag and continue?
-- Tax / freight on the invoice vs the PO line totals?
-- Agent consumer: want machine-readable error codes + recovery hints? idempotency? a tool/OpenAPI schema?
+## 1. Questions
 
-## 2. Design — sketch this live, AFTER the questions
-- Entities + state machine:
-- Response shape / error model:
-- 3-way match rule:
-- GL posting rule:
-- Endpoint list:
+1.1 **General Ledger direction.**
 
-## 3. Build plan (vertical slices)
-1. Scaffold + seed data + /health (run it)
-2. PO lifecycle (create / submit / receive) + tests
-3. Invoice + 3-way match + tests
-4. GL posting (balanced) + tests
-5. Validation sweep
-6. Stretch: exposure → agent wrapper → (more if time)
+Q: The brief says that when an invoice is approved, you debit the Accounts Payable account and credit the Expense account. Standard accounting does the opposite: it debits Expense and credits Accounts Payable. Which way would you like it?
 
-## 4. Notes / decisions made during the call
--
+A:
+
+1.2 **Partial receipts.**
+
+Q: When goods have only partly arrived and the invoice is within the value already received, should the match still go through with a flag, or should a partial receipt block the match until everything has been received?
+
+A:
+
+1.3 **Tolerance band.**
+
+Q: In real accounts-payable systems, an invoice often differs from the purchase order by a small amount — rounding, freight, or a minor agreed price change — so the match allows a small tolerance rather than rejecting every penny of difference. Do you want a tolerance band here, or should the match be strict and reject anything over the received value? (I would default to strict for this build.)
+
+A:
+
+1.4 **Tax and freight.**
+
+Q: Do we want to include things like tax and freight on invoices?
+
+A:
+
+## 2. Decisions
+
+2.1 - Money is always a Decimal, rendered to two decimal places.
+
+2.2 - Every endpoint is built agent-first by default:
+
+- consistent response shapes
+- machine-readable error codes
+- recovery hints
+- idempotent mutations
+
+## 3. Notes / decisions made during the call
