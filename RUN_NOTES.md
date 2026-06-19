@@ -93,6 +93,16 @@ Things to decide once the run is done:
 - (C) Debrief candidate: the adversarial reviewer was high-value even on a "boring" scaffold
   step — the `$`-vs-`fullmatch` newline bypass is a classic bug I'd written straight past.
   Worth keeping the per-step review even for non-financial slices.
+- (C) Step 2 (C2) DONE: money (Decimal/HALF_UP/2dp), enums, state machine, full error
+  registry. Money is financial → iterated review to convergence (2 passes). Pass 1 found
+  BLOCKERS: `Decimal('NaN')`/`'Infinity'` rendered as "NaN"/"Infinity" on the wire; oversized
+  values + `is_positive(NaN)` raised raw `InvalidOperation` (→500 not clean 422); permissive
+  strings (" 12.50 ","+12.50","1e9","1_000"). Fixed: finite-guard + strict ASCII regex +
+  quantize overflow→MoneyError. Pass 2 confirmed those closed, found one more: `\d` matched
+  Unicode numerals ("١٢.٥٠") → fixed to `[0-9]`. 54 tests green.
+- (C) Debrief: "iterate to convergence on financial logic" earned its keep — pass 2 caught a
+  real bug (Unicode-digit bypass) that pass 1 missed. The money primitive is now hostile-input
+  hardened before any caller exists, which is the right order (boundary safe first).
 
 ### What didn't / friction
 -
