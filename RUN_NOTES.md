@@ -25,6 +25,32 @@ change (CLAUDE.md, prompt style, workflow, etc.).
 
 - (C) Set up branch `test-run-1` and this notes file before reading any challenge
   material, per Aaron's instruction.
+- (C) Step 1: wrote REQUIREMENTS.md (Core C1–C14, Stretch S1–S3) then ran a 6-lens
+  adversarial red-team workflow (financial, state-machine, agent-API, brief-fidelity,
+  testability, scope/clarity) with an independent skeptic verifying every finding.
+  Result: 52 raised → 34 confirmed real (0 blocker, 3 major, 24 minor, 7 nit), 18 rejected.
+  The 3 majors: (1) money serialized "string or number" contradicted the 2dp regex;
+  (2) Idempotency-Key behavior under-specified for `receive` (the double-count-prone call);
+  (3) duplicate-SKU lines clashed with SKU-keyed receive. All applied in a rewrite.
+- (C) Process observation for debrief: the adversarial-review-as-workflow pass was high
+  value — it caught real internal contradictions a single read would likely miss. Two
+  genuine product forks surfaced that need Aaron (match equality; 60-min Core scope), which
+  is exactly the "ask before building" loop CLAUDE.md wants — but they surfaced at review
+  time, not up front. Worth deciding: should I ask edge-case questions BEFORE the first
+  draft, or is draft→review→ask (what happened here) the better rhythm?
+- (C) Ran THREE adversarial rounds to convergence: round 1 (34 confirmed) on the first
+  draft, round 2 (13 confirmed, incl. 4 NEW contradictions the big rewrite introduced) on
+  the rewrite, round 3 (5 confirmed, all stale-table/wording from round-2 edits). Round 0
+  raised→confirmed funnel each time, final automated cross-checks clean. Decisions locked:
+  match = EXACT equality; ALL of C1–C14 must-ship (Aaron deliberately raised above the
+  brief's "tests are a bonus").
+- (C) Debrief candidate: a large rewrite is itself a source of new bugs — round 2 caught 4
+  contradictions my own rewrite created. Lesson: after a big consolidation edit, always
+  re-review; prefer smaller targeted edits where feasible. The verify-each-finding step kept
+  noise low (18, then 1, then 0 rejected) — worth keeping.
+- (C) Step 1 COMPLETE: REQUIREMENTS.md converged + committed on `test-run-1`. Manual
+  verification for Aaron: open REQUIREMENTS.md; sanity-check §0 deviation callouts, the
+  Open Questions block (Q1/Q7 resolved, Q2–Q6 defaults to confirm), and Appendix A.
 
 ---
 
