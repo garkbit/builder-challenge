@@ -11,7 +11,12 @@ from sqlalchemy.orm import Session
 
 from app.infra.db import get_session
 from app.schemas.common import success
-from app.schemas.invoice import CreateInvoiceRequest, serialize_invoice, serialize_match
+from app.schemas.invoice import (
+    CreateInvoiceRequest,
+    serialize_gl_posting,
+    serialize_invoice,
+    serialize_match,
+)
 from app.services import invoice_service
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
@@ -59,6 +64,25 @@ def match_invoice(
 
     invoice, result = invoice_service.match_invoice(session, invoice_id=invoice_id)
     data = {"invoice": serialize_invoice(invoice), "match": serialize_match(result)}
+    store.save(idempotency_key, body, data)
+    return success(data)
+
+
+@router.post("/{invoice_id}/approve")
+def approve_invoice(
+    invoice_id: str,
+    request: Request,
+    session: Session = Depends(get_session),
+    idempotency_key: Optional[str] = IdempotencyKey,
+):
+    store = request.app.state.idempotency
+    body = {"invoice_id": invoice_id}
+    replay = store.lookup(idempotency_key, body)
+    if replay is not None:
+        return success(replay, idempotent_replay=True)
+
+    invoice, entries = invoice_service.approve_invoice(session, invoice_id=invoice_id)
+    data = {"invoice": serialize_invoice(invoice), "gl": serialize_gl_posting(entries)}
     store.save(idempotency_key, body, data)
     return success(data)
 

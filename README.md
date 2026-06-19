@@ -98,4 +98,24 @@ curl -s -X POST localhost:8000/invoices/<INVOICE_ID>/match
 #  - reuse an invoice_number for the same vendor -> 409 DUPLICATE_INVOICE_NUMBER
 ```
 
-_GL posting and the agent wrapper are added in subsequent slices; this section grows with each one._
+## Manual checks (Slice 3 — approve + GL posting)
+
+```bash
+# Pre: a MATCHED invoice (do steps 1-6 above through match).
+
+# 7) approve -> MATCHED -> APPROVED, auto-posts balanced double-entry GL
+curl -s -X POST localhost:8000/invoices/<INVOICE_ID>/approve
+#   Dr 5010 Materials Expense 625.00 / Cr 2000 AP Control 625.00
+#   gl.total_debit == gl.total_credit == 625.00, gl.balanced == true
+#   (Northwind/LUMBER vendor would debit 5020 instead.)
+
+# Guardrails to try:
+#  - approve an unmatched (PENDING) invoice -> 409 INVOICE_NOT_MATCHED
+#  - approve again after APPROVED          -> 409 INVOICE_NOT_MATCHED (no duplicate GL)
+
+# GET the invoice to see its posted GL entries:
+curl -s localhost:8000/invoices/<INVOICE_ID>
+```
+
+This completes the **core P2P workflow**: create → submit → receive → invoice → match → approve → GL.
+Stretch goals (vendor exposure, pay, NL agent wrapper, async credit-limit flag) come next.

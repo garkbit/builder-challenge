@@ -6,7 +6,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.models import Invoice
+from app.domain.accounts import account_name
+from app.domain.models import GLEntry, Invoice
+from app.domain.money import quantize_money
 from app.schemas.common import MoneyField
 from app.services.matching import MatchResult
 
@@ -34,6 +36,31 @@ def serialize_invoice(invoice: Invoice) -> dict[str, Any]:
         "amount": invoice.amount,
         "status": invoice.status,
         "created_at": invoice.created_at,
+        # Empty until the invoice is approved; lets GET /invoices/{id} show the posting.
+        "gl_entries": [serialize_gl_entry(entry) for entry in invoice.gl_entries],
+    }
+
+
+def serialize_gl_entry(entry: GLEntry) -> dict[str, Any]:
+    return {
+        "id": entry.id,
+        "account_code": entry.account_code,
+        "account_name": account_name(entry.account_code),
+        "debit": entry.debit,
+        "credit": entry.credit,
+        "posted_at": entry.posted_at,
+    }
+
+
+def serialize_gl_posting(entries: list[GLEntry]) -> dict[str, Any]:
+    """The GL posting plus its totals, so an agent can confirm the books balanced."""
+    total_debit = quantize_money(sum((entry.debit for entry in entries), Decimal("0")))
+    total_credit = quantize_money(sum((entry.credit for entry in entries), Decimal("0")))
+    return {
+        "entries": [serialize_gl_entry(entry) for entry in entries],
+        "total_debit": total_debit,
+        "total_credit": total_credit,
+        "balanced": total_debit == total_credit,
     }
 
 
