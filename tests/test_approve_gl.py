@@ -3,8 +3,14 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
+from fastapi.testclient import TestClient
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from app.domain.enums import InvoiceStatus
 from app.domain.models import Invoice
+from app.main import create_app
 
 
 def _matched_invoice(client, vendor="v-acme", sku="SKU-1001", qty=100, cost=10.00, number="INV-1"):
@@ -89,6 +95,55 @@ def test_penny_amount_balances(client):
     data = client.post(f"/invoices/{inv_id}/approve").json()["data"]
     gl = _entries_by_account(data["gl_entries"])
     assert gl["5000"]["debit"] == "0.01" and gl["2000"]["credit"] == "0.01"
+
+
+def test_missing_expense_account_is_rejected(client):
+    # Defensive (NO_EXPENSE_ACCOUNT_FOR_CATEGORY): if the mapped expense account is missing,
+    # approve rejects cleanly and posts nothing. (Documented as proven by a unit-level check.)
+    from app.domain.models import Account
+
+    inv_id, _, _ = _matched_invoice(client, vendor="v-acme")  # MATERIALS -> 5000
+    with client.app.state.session_factory() as db:
+        db.delete(db.get(Account, "5000"))
+        db.commit()
+    r = client.post(f"/invoices/{inv_id}/approve")
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "NO_EXPENSE_ACCOUNT_FOR_CATEGORY"
+    with client.app.state.session_factory() as db:
+        assert db.get(Invoice, inv_id).status == InvoiceStatus.MATCHED  # unchanged
+
+
+@pytest.mark.property
+@settings(max_examples=30, deadline=None)
+@given(qty=st.integers(min_value=1, max_value=50), cents=st.integers(min_value=1, max_value=100_000))
+def test_gl_always_balances_property(qty, cents):
+    # Property: for any valid amount, approval posts entries that balance and follow GAAP
+    # direction (debit expense, credit AP), debit==credit==amount. Fresh app per example.
+    unit_cost = str(Decimal(cents) / 100)              # at most 2 dp
+    amount = str((Decimal(cents) * qty) / 100)          # qty * unit_cost, at most 2 dp
+    c = TestClient(create_app())
+    po = c.post(
+        "/purchase-orders",
+        json={"vendor_id": "v-acme", "line_items": [{"sku": "SKU-1001", "qty_ordered": qty, "unit_cost": unit_cost}]},
+    ).json()["data"]
+    c.post(f"/purchase-orders/{po['id']}/submit")
+    c.post(
+        f"/purchase-orders/{po['id']}/receive",
+        headers={"Idempotency-Key": "k1"},
+        json={"received_by": "j", "line_items": [{"po_line_id": po["line_items"][0]["po_line_id"], "qty_received": qty}]},
+    )
+    inv_id = c.post(
+        "/invoices",
+        json={"vendor_id": "v-acme", "po_id": po["id"], "invoice_number": "P", "amount": amount},
+    ).json()["data"]["id"]
+    assert c.post(f"/invoices/{inv_id}/match").json()["data"]["status"] == "MATCHED"
+    gl = c.post(f"/invoices/{inv_id}/approve").json()["data"]["gl_entries"]
+    by_acct = {e["account_code"]: e for e in gl}
+    total_debit = sum(Decimal(e["debit"]) for e in gl)
+    total_credit = sum(Decimal(e["credit"]) for e in gl)
+    assert total_debit == total_credit == Decimal(amount)             # balances
+    assert by_acct["5000"]["debit"] == str(Decimal(amount).quantize(Decimal("0.01")))  # debit expense
+    assert by_acct["2000"]["credit"] == str(Decimal(amount).quantize(Decimal("0.01")))  # credit AP
 
 
 def test_missing_ap_account_fails_cleanly_no_partial(client):

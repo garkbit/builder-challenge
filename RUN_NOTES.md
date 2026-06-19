@@ -148,6 +148,19 @@ Things to decide once the run is done:
   review — the spec had nailed the rules (exact match, GAAP direction, balance invariant) and
   the money primitive was already hardened, so the services were thin and correct. The earlier
   the correctness work (spec + money primitive), the cheaper the financial core.
+- (C) Step 10 (C13) DONE: consolidated red-team module (full P2P happy path + state-unchanged-
+  after-rejection), strict registry==Appendix-A contract test, pytest markers. Holistic
+  completeness review found the per-step suite was comprehensive but the DOCS over-promised a
+  few tests that didn't exist — closed all: NO_EXPENSE_ACCOUNT_FOR_CATEGORY test,
+  received_goods_value helper isolation (received≠ordered), receive-by-unique-SKU + unknown-SKU,
+  GL-balance property test. 150 tests green, 98%+ coverage.
+- (C) CORE BUILD COMPLETE: all 10 core steps (C1–C14) shipped on `test-run-1`, 150 tests,
+  ~98% coverage, every step adversarially reviewed (financial steps iterated to convergence).
+  Stretch S1–S3 not built (out of this run's scope).
+- (C) Debrief headline: the per-step adversarial review caught a real defect or hardening in
+  EVERY step except the two financial-core ones — and those were clean precisely because the
+  spec + money primitive were already hardened upstream. Net: front-load correctness into the
+  spec and the lowest-level primitive; the higher layers then mostly "fall out" correct.
 
 ### What didn't / friction
 -

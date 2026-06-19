@@ -153,6 +153,31 @@ def test_ambiguous_sku_when_duplicated(client):
     assert len(r.json()["error"]["details"]["candidates"]) == 2
 
 
+def test_receive_by_unique_sku_succeeds(client):
+    # A SKU that is unique on the PO may be received by sku (not just po_line_id).
+    body = {"vendor_id": "v-acme", "line_items": [{"sku": "SKU-1001", "qty_ordered": 10, "unit_cost": 10.00}]}
+    po = client.post("/purchase-orders", json=body).json()["data"]
+    client.post(f"/purchase-orders/{po['id']}/submit")
+    r = client.post(
+        f"/purchase-orders/{po['id']}/receive",
+        headers={"Idempotency-Key": "k1"},
+        json={"received_by": "jane", "line_items": [{"sku": "SKU-1001", "qty_received": 10}]},
+    )
+    assert r.status_code == 200
+    assert r.json()["data"]["status"] == "RECEIVED"
+
+
+def test_receive_unknown_sku_is_line_not_on_po(client):
+    po_id, _ = _submitted_two_line_po(client)
+    r = client.post(
+        f"/purchase-orders/{po_id}/receive",
+        headers={"Idempotency-Key": "k1"},
+        json={"received_by": "jane", "line_items": [{"sku": "SKU-NOPE", "qty_received": 1}]},
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "LINE_NOT_ON_PO"
+
+
 def test_line_not_on_po(client):
     po_id, lines = _submitted_two_line_po(client)
     r = client.post(
