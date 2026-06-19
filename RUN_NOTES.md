@@ -51,6 +51,17 @@ change (CLAUDE.md, prompt style, workflow, etc.).
 - (C) Step 1 COMPLETE: REQUIREMENTS.md converged + committed on `test-run-1`. Manual
   verification for Aaron: open REQUIREMENTS.md; sanity-check §0 deviation callouts, the
   Open Questions block (Q1/Q7 resolved, Q2–Q6 defaults to confirm), and Appendix A.
+- (C) Step 2 COMPLETE: wrote ARCHITECTURE.md, GUARDRAILS.md, EVALS.md (each: purpose /
+  strategy / execution). Per Aaron's PROCESS NOTE, dialed effort down: ONE adversarial review
+  pass (4 lenses, no verify stage, no iteration). 11 findings (0 blocker, 4 major incl. a
+  dup), all real, all applied in a single fix pass. The review also surfaced a latent
+  REQUIREMENTS bug (Appendix A claimed every Core code reachable, but
+  NO_EXPENSE_ACCOUNT_FOR_CATEGORY is a deliberately-unreachable defensive code) — fixed with a
+  carve-out.
+- (C) PROCESS NOTE worked well: single-pass review (no iterate-to-dry) was much cheaper and
+  still caught everything material. Debrief candidate: for doc work, default to ONE review
+  round + apply, reserve multi-round convergence for the highest-stakes artifact (e.g.
+  REQUIREMENTS). Most round-2/3 findings on docs are cheap consistency nits, not show-stoppers.
 
 ---
 

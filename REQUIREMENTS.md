@@ -675,6 +675,8 @@ built.
 | `AGENT_UNSUPPORTED_INTENT` | 422 | S3 | NL wrapper does not support the requested action |
 
 **AUTO:** a test asserts the codes the **built** surface can emit are a **subset** of this
-table, and that every **Core** code in the table is reachable by some Core path. The three
-Stretch codes (`S2`/`S3` rows) are included in the equality only when the corresponding
-Stretch item is implemented.
+table, and that every **Core** code in the table is reachable by some Core path — **except the
+defensive code `NO_EXPENSE_ACCOUNT_FOR_CATEGORY`, which the seeded chart of accounts makes
+unreachable via the API; it is instead proven by a unit test on the category→account
+mapping.** The three Stretch codes (`S2`/`S3` rows) are included in the equality only when the
+corresponding Stretch item is implemented.
