@@ -82,6 +82,18 @@ Things to decide once the run is done:
 ### What worked
 -
 
+### Implementation log (core build)
+- (C) Step 1 (C1/C5/C14) DONE: FastAPI scaffold, C1 envelope, AppError handler, /health,
+  trace middleware. Adversarial review (1 agent, single pass — non-financial) caught a real
+  **security blocker**: `re.match` + `$` let a *trailing newline* bypass the trace allow-list
+  (log/header injection) → fixed with `fullmatch`. Also flagged that framework errors
+  (404/405/422/500) and unhandled exceptions weren't using the envelope — fixed by handling
+  them in the middleware + exception handlers, adding 4 transport codes (VALIDATION_ERROR,
+  NOT_FOUND, METHOD_NOT_ALLOWED, INTERNAL_ERROR) to the registry + Appendix A. 12 tests green.
+- (C) Debrief candidate: the adversarial reviewer was high-value even on a "boring" scaffold
+  step — the `$`-vs-`fullmatch` newline bypass is a classic bug I'd written straight past.
+  Worth keeping the per-step review even for non-financial slices.
+
 ### What didn't / friction
 -
 

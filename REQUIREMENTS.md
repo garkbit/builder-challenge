@@ -645,10 +645,16 @@ before building):
 
 Every code the service can emit. `code` is the contract; status is a coarse hint. Rows whose
 "Emitted by" is `S2`/`S3` are **Stretch** codes — only reachable when that Stretch item is
-built.
+built. Rows marked **transport (C1)** `[impl]` are framework-level codes the envelope layer
+emits so that *every* response — including unknown route, wrong method, malformed body, and
+unexpected crashes — uses the C1 envelope (added during Step 1 implementation).
 
 | Code | HTTP | Emitted by | Meaning |
 |---|---|---|---|
+| `VALIDATION_ERROR` | 400 | transport (C1) `[impl]` | request body failed validation (field errors in `details`) |
+| `NOT_FOUND` | 404 | transport (C1) `[impl]` | no route matches the path |
+| `METHOD_NOT_ALLOWED` | 405 | transport (C1) `[impl]` | HTTP method not allowed for the path |
+| `INTERNAL_ERROR` | 500 | transport (C1) `[impl]` | unexpected/unhandled server error (no detail leaked) |
 | `VENDOR_NOT_FOUND` | 404 | C6/C10/S1 | vendor id does not exist (S1 = Stretch) |
 | `VENDOR_INACTIVE` | 422 | C6 | new PO against an inactive vendor |
 | `PO_NOT_FOUND` | 404 | C7/C8/C9/C10 | PO id does not exist |
