@@ -13,6 +13,7 @@ from app.domain.enums import POStatus
 from app.domain.errors import AppError
 from app.domain.limits import MAX_QTY
 from app.domain.models import POLineItem, PurchaseOrder, Vendor
+from app.domain.state_machine import PO_TRANSITIONS, assert_transition
 
 
 def create_po(db: Session, payload) -> PurchaseOrder:
@@ -72,3 +73,21 @@ def get_po_or_404(db: Session, po_id: str) -> PurchaseOrder:
     if po is None:
         raise AppError("PO_NOT_FOUND", details={"po_id": po_id})
     return po
+
+
+def submit_po(db: Session, po_id: str) -> tuple[PurchaseOrder, bool]:
+    """Move a PO ``DRAFT -> SUBMITTED`` (REQUIREMENTS.md C7). Returns ``(po, was_noop)``.
+
+    Idempotent: re-submitting an already-``SUBMITTED`` PO is a no-op (returns the current
+    state with ``was_noop=True``), not an error. Any other status (``RECEIVED``/``CLOSED``)
+    is an illegal transition and is rejected with ``INVALID_STATE_TRANSITION``.
+    """
+    po = get_po_or_404(db, po_id)
+    if po.status == POStatus.SUBMITTED:
+        return po, True  # natural idempotent no-op
+    # DRAFT -> SUBMITTED is allowed; RECEIVED/CLOSED raise INVALID_STATE_TRANSITION.
+    assert_transition(PO_TRANSITIONS, po.status, POStatus.SUBMITTED)
+    po.status = POStatus.SUBMITTED
+    db.commit()
+    db.refresh(po)
+    return po, False
