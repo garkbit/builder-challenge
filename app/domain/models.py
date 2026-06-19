@@ -144,7 +144,7 @@ class Invoice(Base):
     purchase_order = relationship("PurchaseOrder")
     vendor = relationship("Vendor")
     gl_entries = relationship(
-        "GLEntry", back_populates="invoice", cascade="all, delete-orphan"
+        "GLEntry", back_populates="invoice", cascade="all, delete-orphan", order_by="GLEntry.account_code"
     )
 
 

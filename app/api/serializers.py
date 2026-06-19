@@ -60,6 +60,15 @@ def po_line_to_dict(line) -> dict:
     }
 
 
+def gl_entry_to_dict(entry) -> dict:
+    return {
+        "account_code": entry.account_code,
+        "debit": render_money(entry.debit),
+        "credit": render_money(entry.credit),
+        "posted_at": entry.posted_at.isoformat(),
+    }
+
+
 def invoice_to_dict(inv) -> dict:
     return {
         "id": inv.id,
@@ -68,6 +77,8 @@ def invoice_to_dict(inv) -> dict:
         "invoice_number": inv.invoice_number,
         "amount": render_money(inv.amount),
         "status": inv.status.value,
+        # Empty until the invoice is approved (C12); always present for a stable shape.
+        "gl_entries": [gl_entry_to_dict(e) for e in inv.gl_entries],
     }
 
 

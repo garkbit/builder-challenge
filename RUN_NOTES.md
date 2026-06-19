@@ -136,6 +136,18 @@ Things to decide once the run is done:
   DUPLICATE_INVOICE. Hardened the duplicate-payment guard: trim + length-bound invoice_number,
   case-insensitive dedup (" INV-1 "/"inv-1" now caught). Added collision-precedence test. 120
   tests green.
+- (C) Step 8 (C11) 3-WAY MATCH DONE — the headline overpayment control. Iterated review:
+  verdict NO must-fix — exact-equality (reject over AND under), partial-blocks per-line (not
+  sum), received value in Python/Decimal, all structurally sound. Added a per-line-not-sum
+  regression test. 130 tests green.
+- (C) Step 9 (C12) APPROVE + GL DONE — GAAP debit-Expense/credit-AP, balanced, atomic
+  (invoice+GL+PO-close one txn), re-approve noop. Iterated review: NO must-fix on balance/
+  direction/double-post/atomicity (all verified). Fixed 1 defensive gap: missing AP account
+  now fails clean (not raw FK 500). 138 tests green.
+- (C) Debrief: the two FINANCIAL-CORE steps (match, GL) had ZERO must-fix defects on first
+  review — the spec had nailed the rules (exact match, GAAP direction, balance invariant) and
+  the money primitive was already hardened, so the services were thin and correct. The earlier
+  the correctness work (spec + money primitive), the cheaper the financial core.
 
 ### What didn't / friction
 -
