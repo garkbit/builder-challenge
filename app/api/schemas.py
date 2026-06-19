@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class POLineItemIn(BaseModel):
@@ -38,3 +38,33 @@ class POCreate(BaseModel):
 
     vendor_id: str
     line_items: list[POLineItemIn]
+
+
+class ReceiptLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A receipt line identifies its PO line either by po_line_id (canonical) or by sku
+    # (allowed only when the SKU is unique on the PO). At least one must be present.
+    po_line_id: str | None = None
+    sku: str | None = None
+    qty_received: int
+
+    @field_validator("qty_received", mode="before")
+    @classmethod
+    def _reject_bool(cls, v):
+        if isinstance(v, bool):
+            raise ValueError("must not be a boolean")
+        return v
+
+    @model_validator(mode="after")
+    def _require_line_key(self):
+        if not self.po_line_id and not self.sku:
+            raise ValueError("each receipt line needs a po_line_id or a sku")
+        return self
+
+
+class ReceiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    received_by: str
+    line_items: list[ReceiptLineIn] = Field(min_length=1)

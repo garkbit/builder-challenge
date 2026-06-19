@@ -18,6 +18,7 @@ from app.api.envelope import error_from_code
 from app.db import Base, make_engine, make_session_factory
 from app.domain import models  # noqa: F401 - import registers ORM tables on Base.metadata
 from app.domain.errors import AppError
+from app.domain.idempotency import IdempotencyStore
 from app.observability import TraceMiddleware
 from app.seed import seed
 
@@ -39,6 +40,9 @@ def create_app() -> FastAPI:
     app.state.session_factory = make_session_factory(engine)
     with app.state.session_factory() as db:
         seed(db)
+
+    # In-memory idempotency store, scoped to this app instance (process lifetime).
+    app.state.idempotency_store = IdempotencyStore()
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

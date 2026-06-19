@@ -121,6 +121,16 @@ Things to decide once the run is done:
 - (C) Debrief: the parse_float=Decimal insight is the single most important money decision in
   the whole build — without it every JSON money number would round-trip through float. Worth
   capturing as a reusable pattern note for future API work.
+- (C) Step 6 (C3/C8) DONE: idempotency store (identity = method+resolved-path+key, body-hash
+  with numeric normalization, replay-before-state-gate) + goods receipt (partial/cumulative,
+  atomic multi-line, qty cap, ambiguous-SKU). Reviewed hard (double-count surface). Review
+  verdict: NO double-count/qty/idempotency must-fix — cap is SUM-based, receipts atomic,
+  failed ops never stored, replays are snapshots — all empirically verified. Fixed 2 minors:
+  whitespace-only Idempotency-Key now treated as missing (+ length cap); defensive db.rollback
+  on teardown; added a dedicated canonical_body_hash test. 106 tests green.
+- (C) Debrief: the most complex step had the FEWEST real defects — because the design doc
+  (REQUIREMENTS C3) had already been hammered through 3 adversarial rounds, so the
+  implementation just followed a hardened spec. Front-loading the spec review paid off here.
 
 ### What didn't / friction
 -

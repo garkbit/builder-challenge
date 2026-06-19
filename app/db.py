@@ -86,4 +86,7 @@ def get_db(request: Request):
     try:
         yield db
     finally:
+        # Defensive: discard any uncommitted unit of work before closing, so a service that
+        # raised mid-mutation can never leak a partial write even if sessions are ever pooled.
+        db.rollback()
         db.close()
