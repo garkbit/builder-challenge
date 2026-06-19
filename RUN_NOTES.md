@@ -112,6 +112,15 @@ Things to decide once the run is done:
 - (C) Debrief: the reviewer's most valuable catches were "won't break today, will bite a
   later step" (lexicographic money sort, FK off). Worth explicitly asking the per-step review
   to look for latent landmines, not just current-step breakage.
+- (C) Step 4 (C6/C9) DONE: POST /purchase-orders + GET detail. KEY money decision: parse the
+  body with json.loads(parse_float=Decimal) (NOT FastAPI's default float binding) so JSON
+  numbers stay exact. Financial → iterated review to convergence (2 passes). Pass 1 found 3
+  real issues: oversized unit_cost/qty crashed to 500 (not clean 422); JSON true→qty 1. Fixed
+  with MAX_AMOUNT/MAX_QTY caps + bool-reject validators. Pass 2 verified SOUND, flagged a
+  trailing-zero false-reject (10.5000) → fixed has_max_2dp to normalize. 83 tests green.
+- (C) Debrief: the parse_float=Decimal insight is the single most important money decision in
+  the whole build — without it every JSON money number would round-trip through float. Worth
+  capturing as a reusable pattern note for future API work.
 
 ### What didn't / friction
 -

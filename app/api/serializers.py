@@ -6,6 +6,9 @@ string** via ``render_money`` — a raw ``Decimal`` never reaches the JSON encod
 """
 from __future__ import annotations
 
+from decimal import Decimal
+
+from app.domain.enums import ReceiptStatus
 from app.domain.money import render_money
 
 
@@ -28,4 +31,47 @@ def sku_to_dict(s) -> dict:
         "sku": s.sku,
         "description": s.description,
         "default_unit_cost": render_money(s.default_unit_cost),
+    }
+
+
+def _receipt_status(qty_ordered: int, qty_received: int) -> ReceiptStatus:
+    if qty_received <= 0:
+        return ReceiptStatus.NOT_RECEIVED
+    if qty_received >= qty_ordered:
+        return ReceiptStatus.RECEIVED
+    return ReceiptStatus.PARTIAL
+
+
+def po_line_to_dict(line) -> dict:
+    # Money math is done in Python with Decimal (never in SQL — see MoneyType warning in db.py).
+    ordered_value = Decimal(line.qty_ordered) * line.unit_cost
+    received_value = Decimal(line.qty_received) * line.unit_cost
+    return {
+        "po_line_id": line.po_line_id,
+        "sku": line.sku,
+        "description": line.description,
+        "qty_ordered": line.qty_ordered,
+        "qty_received": line.qty_received,
+        "qty_outstanding": line.qty_ordered - line.qty_received,
+        "unit_cost": render_money(line.unit_cost),
+        "line_ordered_value": render_money(ordered_value),
+        "line_received_value": render_money(received_value),
+        "receipt_status": _receipt_status(line.qty_ordered, line.qty_received).value,
+    }
+
+
+def po_to_dict(po) -> dict:
+    """Full PO detail (C9): header, money totals, and per-line receipt status."""
+    lines = list(po.line_items)
+    ordered = sum((Decimal(l.qty_ordered) * l.unit_cost for l in lines), Decimal("0"))
+    received = sum((Decimal(l.qty_received) * l.unit_cost for l in lines), Decimal("0"))
+    return {
+        "id": po.id,
+        "vendor": {"id": po.vendor.id, "name": po.vendor.name},
+        "status": po.status.value,
+        "created_at": po.created_at.isoformat(),
+        "ordered_value": render_money(ordered),
+        "received_value": render_money(received),
+        "outstanding_value": render_money(ordered - received),
+        "line_items": [po_line_to_dict(l) for l in lines],
     }

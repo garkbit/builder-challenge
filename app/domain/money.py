@@ -66,21 +66,39 @@ def to_decimal(value: str | int | Decimal) -> Decimal:
 
 
 def has_max_2dp(value: Decimal) -> bool:
-    """True if ``value`` has at most two decimal places (e.g. ``12.5`` and ``12.50`` are OK,
-    ``12.005`` is not). Assumes a finite Decimal (use ``to_decimal`` first); a non-finite
-    value returns ``False`` defensively."""
+    """True if ``value`` has at most two *significant* decimal places (``12.5``, ``12.50`` and
+    even ``12.5000`` are OK because they equal 12.50; ``12.005`` is not). Assumes a finite
+    Decimal (use ``to_decimal`` first); a non-finite value returns ``False`` defensively.
+
+    We ``normalize()`` first so trailing zeros don't cause a false rejection of a value that
+    is genuinely 2 dp — e.g. ``Decimal("10.5000")`` normalizes to ``10.5`` (exponent -1)."""
     if not value.is_finite():
         return False
-    exponent = value.as_tuple().exponent
-    # exponent is the power of ten of the least-significant digit. -2 means 2 dp, 0 means an
-    # integer, +1 means tens. "At most 2 dp" => exponent >= -2.
+    # normalize() strips trailing zeros to the canonical form; exponent is then the power of
+    # ten of the least-significant *significant* digit. "At most 2 dp" => exponent >= -2.
+    exponent = value.normalize().as_tuple().exponent
     return isinstance(exponent, int) and exponent >= -2
 
 
 def is_positive(value: Decimal) -> bool:
     """True if ``value`` is strictly greater than zero. Precondition: ``value`` is finite
     (guaranteed when it came through ``to_decimal``)."""
-    return value > 0
+    return value.is_finite() and value > 0
+
+
+def is_valid_amount(value: Decimal) -> bool:
+    """True if ``value`` is a valid money amount to accept at the boundary: finite, strictly
+    positive, at most 2 decimal places, and not absurdly large. Used by services to decide
+    between accepting a value and raising ``INVALID_UNIT_COST`` / ``INVALID_AMOUNT``.
+
+    The magnitude cap (``MAX_AMOUNT``) matters: without it, an oversized value would later
+    crash ``quantize_money`` (a 500) instead of being rejected cleanly here (a 422). Note the
+    value is validated *by value* — a numerically-valid amount written in scientific notation
+    (e.g. JSON ``1e3`` = 1000) is accepted exactly; only the strict *string* parser
+    (``to_decimal``) additionally forbids the scientific-notation string form."""
+    from app.domain.limits import MAX_AMOUNT  # local import avoids any import-order coupling
+
+    return value.is_finite() and value > 0 and value <= MAX_AMOUNT and has_max_2dp(value)
 
 
 def quantize_money(value: Decimal) -> Decimal:

@@ -10,10 +10,12 @@ from hypothesis import strategies as st
 
 _MONEY_WIRE = re.compile(r"-?\d+\.\d{2}")  # the C2 contract shape
 
+from app.domain.limits import MAX_AMOUNT
 from app.domain.money import (
     MoneyError,
     has_max_2dp,
     is_positive,
+    is_valid_amount,
     render_money,
     to_decimal,
 )
@@ -92,6 +94,8 @@ def test_has_max_2dp():
     assert has_max_2dp(Decimal("12"))
     assert has_max_2dp(Decimal("12.5"))
     assert has_max_2dp(Decimal("12.50"))
+    assert has_max_2dp(Decimal("10.5000"))  # trailing zeros: still 2dp (== 10.50)
+    assert has_max_2dp(Decimal("100.00"))
     assert not has_max_2dp(Decimal("12.005"))
     assert not has_max_2dp(Decimal("0.001"))
 
@@ -100,6 +104,18 @@ def test_is_positive():
     assert is_positive(Decimal("0.01"))
     assert not is_positive(Decimal("0"))
     assert not is_positive(Decimal("-0.01"))
+
+
+def test_is_valid_amount():
+    assert is_valid_amount(Decimal("0.01"))
+    assert is_valid_amount(Decimal("1000000.00"))
+    assert is_valid_amount(MAX_AMOUNT)  # boundary: at the cap is OK
+    assert not is_valid_amount(MAX_AMOUNT + 1)  # over the cap -> rejected (no 500 downstream)
+    assert not is_valid_amount(Decimal("0"))
+    assert not is_valid_amount(Decimal("-5.00"))
+    assert not is_valid_amount(Decimal("1.005"))  # >2dp
+    assert not is_valid_amount(Decimal("NaN"))
+    assert not is_valid_amount(Decimal("Infinity"))
 
 
 @given(

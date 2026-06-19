@@ -79,8 +79,13 @@ class PurchaseOrder(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow)
 
     vendor = relationship("Vendor")
+    # order_by position so PO detail always lists lines in the order they were created
+    # (the "line 1 / line 2" the caller submitted), not in random primary-key order.
     line_items = relationship(
-        "POLineItem", back_populates="purchase_order", cascade="all, delete-orphan"
+        "POLineItem",
+        back_populates="purchase_order",
+        cascade="all, delete-orphan",
+        order_by="POLineItem.position",
     )
 
 
@@ -89,6 +94,7 @@ class POLineItem(Base):
 
     po_line_id = Column(String, primary_key=True, default=lambda: new_id("pol"))
     po_id = Column(String, ForeignKey("purchase_orders.id"), nullable=False)
+    position = Column(Integer, nullable=False, default=0)  # 0-based input order, for stable listing
     sku = Column(String, nullable=False)
     description = Column(String, nullable=True)
     qty_ordered = Column(Integer, nullable=False)
