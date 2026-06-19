@@ -6,6 +6,9 @@ this is my standing setup, not anything specific to today's task.
 ## How we work together
 - Ask clarifying questions about edge cases BEFORE writing code.
 - Work in vertical slices: one workflow end-to-end, then run the tests, then move on.
+- Plan before building: for non-trivial work, capture the requirements, the design, and a
+  step plan as short documents, then build against them. Keep that context on the
+  filesystem so the work can be picked up cleanly in a brand-new session.
 - **Adversarial review at every step.** Before moving on from any step, actively try to
   break what we just built: hostile and edge-case inputs, boundary conditions, failure
   modes, and "what would a malicious caller or a buggy agent do here?" Treat it as a
@@ -15,6 +18,7 @@ this is my standing setup, not anything specific to today's task.
 - Commit after each working slice.
 - Model routing: correctness-critical logic on the strong model; boilerplate on the
   fast/cheap model.
+- Upon completion of a slice, include instruction on manual verification, such as a curl command, Postman instructions, UI navigation instructions, etc., as dictated by the nature of the change 
 
 ## Code style
 - Clarity over cleverness: descriptive names, full braces, small focused modules,
@@ -26,6 +30,11 @@ this is my standing setup, not anything specific to today's task.
   "three-way match", "AP", "GL"), explain it in a few plain words — assume the reader is
   learning it from the comment.
 
+## Designing for machine consumers
+- When an agent or another program is the primary consumer of an interface, default to a
+  consistent response shape, machine-readable error codes, next-action recovery hints, and
+  idempotent mutations.
+
 ## Data / correctness
 - Money is always Decimal, never float. Render as a fixed 2 dp.
 - Validate input at the boundary; fail with clear, specific, machine-readable errors.
@@ -35,3 +44,6 @@ this is my standing setup, not anything specific to today's task.
 - Tests after each slice, especially around money and state transitions.
 - Pin edge cases and adversarial ("red-team") inputs, not just the happy path.
 - Every adversarial review (see above) should leave behind at least one new test.
+- Validate each step by hand as well as with tests: run a real request or command against
+  the running system and confirm the expected result. Keep steps small enough to verify on
+  their own.
