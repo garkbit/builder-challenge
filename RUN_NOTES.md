@@ -103,6 +103,15 @@ Things to decide once the run is done:
 - (C) Debrief: "iterate to convergence on financial logic" earned its keep — pass 2 caught a
   real bug (Unicode-digit bypass) that pass 1 missed. The money primitive is now hostile-input
   hardened before any caller exists, which is the right order (boundary safe first).
+- (C) Step 3 (C4) DONE: ORM schema, MoneyType (Decimal-as-TEXT, exact), per-app in-memory DB,
+  deterministic seed (4 vendors incl. active SERVICES + inactive, 3 accounts, 7 SKUs), vendor/
+  SKU reads. Review caught two LATER-step landmines, fixed now: (1) money-as-TEXT means SQL
+  ORDER BY/WHERE on money is LEXICOGRAPHIC — guardrail comment + hazard test + discipline to
+  do all money math in Python/Decimal; (2) SQLite FK enforcement was OFF — enabled
+  PRAGMA foreign_keys=ON per connection (+ orphan-insert test). 66 tests green.
+- (C) Debrief: the reviewer's most valuable catches were "won't break today, will bite a
+  later step" (lexicographic money sort, FK off). Worth explicitly asking the per-step review
+  to look for latent landmines, not just current-step breakage.
 
 ### What didn't / friction
 -

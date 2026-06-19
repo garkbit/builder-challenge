@@ -13,10 +13,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app.api import health
+from app.api import health, skus, vendors
 from app.api.envelope import error_from_code
+from app.db import Base, make_engine, make_session_factory
+from app.domain import models  # noqa: F401 - import registers ORM tables on Base.metadata
 from app.domain.errors import AppError
 from app.observability import TraceMiddleware
+from app.seed import seed
 
 # Map the HTTP statuses the framework raises on its own to our documented codes, so even
 # framework errors come back in the C1 envelope.
@@ -28,6 +31,14 @@ def create_app() -> FastAPI:
     so tests can spin up a fresh, isolated app instance."""
     app = FastAPI(title="Purchase-to-Pay API")
     app.add_middleware(TraceMiddleware)
+
+    # Build this app instance's own in-memory database, create the schema, and seed it.
+    # A per-app engine keeps tests fully isolated from one another.
+    engine = make_engine()
+    Base.metadata.create_all(engine)
+    app.state.session_factory = make_session_factory(engine)
+    with app.state.session_factory() as db:
+        seed(db)
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
@@ -56,6 +67,8 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health.router)
+    app.include_router(vendors.router)
+    app.include_router(skus.router)
     return app
 
 
