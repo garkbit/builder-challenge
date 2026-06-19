@@ -14,7 +14,7 @@ from app.api.parsing import read_json_dict, validate_model
 from app.api.schemas import InvoiceCreate
 from app.api.serializers import invoice_to_dict
 from app.db import get_db
-from app.services.invoice_service import create_invoice, get_invoice_or_404
+from app.services.invoice_service import create_invoice, get_invoice_or_404, match_invoice
 
 router = APIRouter()
 
@@ -30,6 +30,12 @@ async def create_invoice_endpoint(request: Request, db: Session = Depends(get_db
         return 201, invoice_to_dict(inv)
 
     return run_idempotent(request, data, produce, required=False)
+
+
+@router.post("/invoices/{invoice_id}/match")
+async def match_invoice_endpoint(invoice_id: str, request: Request, db: Session = Depends(get_db)):
+    inv, was_noop = match_invoice(db, invoice_id)
+    return ok(request, invoice_to_dict(inv), meta={"noop": True} if was_noop else None)
 
 
 @router.get("/invoices/{invoice_id}")

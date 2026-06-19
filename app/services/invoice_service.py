@@ -6,6 +6,8 @@ return the specific ``INVALID_AMOUNT`` code.
 """
 from __future__ import annotations
 
+from decimal import Decimal
+
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,6 +16,7 @@ from app.domain import money
 from app.domain.enums import InvoiceStatus, POStatus
 from app.domain.errors import AppError
 from app.domain.models import Invoice, PurchaseOrder, Vendor
+from app.domain.state_machine import INVOICE_TRANSITIONS, assert_transition
 
 
 def get_invoice_or_404(db: Session, invoice_id: str) -> Invoice:
@@ -98,3 +101,70 @@ def create_invoice(db: Session, payload) -> Invoice:
         )
     db.refresh(invoice)
     return invoice
+
+
+def received_goods_value(po: PurchaseOrder) -> Decimal:
+    """Total value of goods actually received on a PO = Σ (qty_received × unit_cost).
+
+    Computed in Python with Decimal — never in SQL — because money is stored as TEXT and SQL
+    aggregation/comparison on it would be lexicographic (see MoneyType warning in db.py)."""
+    total = Decimal("0")
+    for line in po.line_items:
+        total += Decimal(line.qty_received) * line.unit_cost
+    return total
+
+
+def match_invoice(db: Session, invoice_id: str) -> tuple[Invoice, bool]:
+    """3-way match (REQUIREMENTS.md C11). Returns ``(invoice, was_noop)``.
+
+    This is the core overpayment control. With goods fully received (partial receipts BLOCK
+    the match), the invoice amount must EXACTLY equal the received goods value:
+      - amount  >  received  -> AMOUNT_EXCEEDS_RECEIVED (the overpayment guard)
+      - amount  <  received  -> AMOUNT_BELOW_RECEIVED (under-billing would understate expense)
+      - amount  == received  -> MATCHED
+    Re-matching an already-MATCHED invoice is an idempotent no-op; APPROVED/PAID is illegal.
+    """
+    inv = get_invoice_or_404(db, invoice_id)
+
+    if inv.status == InvoiceStatus.MATCHED:
+        return inv, True  # natural idempotent no-op
+    if inv.status != InvoiceStatus.PENDING:
+        # APPROVED / PAID -> illegal transition back to MATCHED.
+        assert_transition(INVOICE_TRANSITIONS, inv.status, InvoiceStatus.MATCHED)
+
+    po = inv.purchase_order
+
+    # Block if any line is not fully received (decision 1.2: a partial receipt BLOCKS the
+    # match). The shortfalls let an agent build the corrective receive call from the error.
+    shortfalls = [
+        {
+            "po_line_id": line.po_line_id,
+            "sku": line.sku,
+            "qty_ordered": line.qty_ordered,
+            "qty_received": line.qty_received,
+            "qty_outstanding": line.qty_ordered - line.qty_received,
+        }
+        for line in po.line_items
+        if line.qty_received < line.qty_ordered
+    ]
+    if shortfalls:
+        raise AppError("RECEIPT_INCOMPLETE", details={"shortfalls": shortfalls})
+
+    received = received_goods_value(po)
+    amount = inv.amount  # already a Decimal, stored at 2 dp
+
+    if amount > received:
+        raise AppError(
+            "AMOUNT_EXCEEDS_RECEIVED",
+            details={"invoice_amount": money.render_money(amount), "received_goods_value": money.render_money(received)},
+        )
+    if amount < received:
+        raise AppError(
+            "AMOUNT_BELOW_RECEIVED",
+            details={"invoice_amount": money.render_money(amount), "received_goods_value": money.render_money(received)},
+        )
+
+    inv.status = InvoiceStatus.MATCHED
+    db.commit()
+    db.refresh(inv)
+    return inv, False
