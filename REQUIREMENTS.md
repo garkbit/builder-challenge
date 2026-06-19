@@ -392,7 +392,9 @@ totals (`ordered_value`, `received_value`, `outstanding_value`), and per line: `
 - **Duplicate guard (AP control against double payment):** (`vendor_id`, `invoice_number`)
   must be unique → `409 DUPLICATE_INVOICE`.
 - **One invoice per PO** in core: if the PO already has an invoice → `409
-  PO_ALREADY_INVOICED` (multi-invoice is a Non-Goal/Open Question).
+  PO_ALREADY_INVOICED` (multi-invoice is a Non-Goal/Open Question). **Check order `[RR]`:** the
+  `DUPLICATE_INVOICE` guard is evaluated *before* `PO_ALREADY_INVOICED`, so re-posting an
+  existing `(vendor, invoice_number)` reports `DUPLICATE_INVOICE` even on an already-invoiced PO.
 - Unknown PO/vendor → `404`. `amount <= 0` or `amount` with >2dp → `422 INVALID_AMOUNT`.
 - Created invoice has `status = PENDING`.
 

@@ -62,6 +62,17 @@ change (CLAUDE.md, prompt style, workflow, etc.).
   still caught everything material. Debrief candidate: for doc work, default to ONE review
   round + apply, reserve multi-round convergence for the highest-stakes artifact (e.g.
   REQUIREMENTS). Most round-2/3 findings on docs are cheap consistency nits, not show-stoppers.
+- (C) Step 3 COMPLETE: wrote PLAN.md (10 core steps + 3 stretch; goal/files/validation each,
+  coverage map). ONE review pass (3 lenses) → 14 findings (1 blocker, 8 major), all applied:
+  the big lesson was that "independently verifiable" validation checks reused already-consumed
+  fixtures ($PO/$INV) — fixed with reusable shell helpers (mk_po/recv_full/mk_inv) so each
+  adversarial case builds fresh state. Also plugged two genuinely missing Core codes from the
+  plan (PO_ALREADY_INVOICED, IDEMPOTENCY_KEY_REUSED) and a Step-1 forward dependency, and added
+  a DUPLICATE-vs-PO_ALREADY precedence clause to REQUIREMENTS C10.
+- (C) Debrief candidate: when asking for "independently verifiable" steps, the review's highest
+  value was checking that each manual command is actually *runnable in sequence* — fixture reuse
+  bugs are easy to miss when writing and exactly what a builder hits live. Worth keeping a
+  "verifiability" lens in any plan review.
 
 ---
 
